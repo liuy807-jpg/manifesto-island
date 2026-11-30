@@ -1376,7 +1376,7 @@ body.is-modal #landing {
   position: absolute;
   left: 0;
   top: 0;
-  padding: 0.18rem 0.62rem 0.22rem 0.66rem;
+  padding: 0.3rem 1rem 0.36rem 1.05rem;
   font-family: var(--font-hand);
   color: var(--ink);
   line-height: 1.05;
@@ -1389,7 +1389,7 @@ body.is-modal #landing {
 .place-tag .tag-name {
   position: relative;
   z-index: 2;
-  font-size: 1.08rem;
+  font-size: 1.9rem;
   font-weight: 500;
 }
 .place-tag .tag-kicker {
@@ -1397,7 +1397,7 @@ body.is-modal #landing {
   z-index: 2;
   display: block;
   font-family: var(--font-type);
-  font-size: 0.58rem;
+  font-size: 0.95rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--stamp);
