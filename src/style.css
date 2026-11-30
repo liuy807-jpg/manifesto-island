@@ -264,8 +264,15 @@ button, a, input, textarea, select, [role="button"] {
 #chrome #more,
 #chrome #drift-cta,
 #chrome #journal-btn,
+#chrome #card,
+#chrome #chapters,
 #chrome .scrap {
   pointer-events: auto;
+}
+#chrome #hint,
+#chrome #hud-help,
+#chrome .pips {
+  pointer-events: none !important;
 }
 
 #hud-place {
@@ -332,6 +339,15 @@ button, a, input, textarea, select, [role="button"] {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.65rem;
+  /* The 3x help scrap widened this column over the place card.
+     pointer-events is not inherited, so the empty padding of this
+     box was swallowing taps meant for "read more". */
+  pointer-events: none;
+}
+#hud-right #chapters,
+#hud-right #journal-btn,
+#hud-right #mute {
+  pointer-events: auto;
 }
 #journal-btn {
   display: block;
@@ -368,13 +384,14 @@ button, a, input, textarea, select, [role="button"] {
 }
 #hud-help {
   padding: 0.9rem 1.4rem 1rem;
-  max-width: min(36rem, calc(100vw - 2rem));
+  max-width: min(16.5rem, calc(100vw - 2 * var(--pad-x)));
   font-family: var(--font-type);
   font-size: 1.86rem;
   line-height: 1.4;
   color: var(--ink);
   transform: rotate(-3.4deg);
   margin-top: 0.15rem;
+  pointer-events: none !important;
 }
 #hud-help p { margin: 0; position: relative; z-index: 2; }
 #hud-help .hint-touch { display: none; }
@@ -452,6 +469,7 @@ button, a, input, textarea, select, [role="button"] {
   position: absolute;
   left: 46%;
   bottom: calc(var(--safe-b) + 4.8rem);
+  z-index: 6;
   width: min(34rem, calc(100% - var(--safe-l) - var(--safe-r) - 2 * var(--frame-margin)));
   transform: translate(-50%, 14px) rotate(-0.8deg);
   opacity: 0;
@@ -823,13 +841,31 @@ body.is-finale-open #drift {
 .journal-entry.rot-b { transform: rotate(1.1deg); background: #f8ead6; margin-left: 0.6rem; }
 .journal-entry.rot-c { transform: rotate(-0.4deg); background: #f3e7d8; margin-right: 0.45rem; }
 .journal-entry.rot-d { transform: rotate(0.8deg); background: #f7f0dc; margin-left: 0.25rem; }
-.journal-entry.is-known { cursor: pointer; }
-.journal-entry.is-known:hover { background: #f3debf; }
-.journal-entry.is-locked { opacity: 0.72; }
-.journal-entry.is-locked h3 {
+.journal-entry {
+  cursor: pointer;
+  min-height: 3.5rem;
+  padding: 0.9rem 1.1rem 0.95rem 1rem;
+  -webkit-tap-highlight-color: transparent;
+}
+.journal-entry.is-known:hover,
+.journal-entry.is-unfound:hover,
+.journal-entry:focus-visible {
+  background: #f3debf;
+  outline: none;
+}
+.journal-entry.is-unfound { opacity: 0.84; }
+.journal-entry.is-unfound h3 {
   font-family: var(--font-zh);
-  font-size: 0.95rem;
-  color: var(--ink-faint);
+  font-size: 1.12rem;
+  color: var(--ink-soft);
+}
+.journal-go {
+  margin: 0.08rem 0 0;
+  font-family: var(--font-type);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  color: var(--stamp);
 }
 .journal-num {
   font-family: var(--font-hand);
@@ -1030,14 +1066,28 @@ body.is-finale-open #drift {
   overflow: hidden;
   max-height: min(58dvh, calc(var(--app-h, 100svh) - var(--safe-t) - var(--safe-b) - 7.5rem));
   opacity: 0;
-  pointer-events: none;
+  pointer-events: none !important;
   z-index: 6;
   text-align: left;
 }
 #islet-card.is-visible {
   opacity: 1;
   transform: translate(-50%, 0) rotate(0.6deg);
-  pointer-events: auto;
+  pointer-events: auto !important;
+}
+/* .paper-frame { display:flex } beats the hidden attribute, and
+   #chrome .scrap { pointer-events:auto } beats #islet-card { none },
+   so the invisible islet card was sitting on top of "read more". */
+#islet-card[hidden],
+#islet-card:not(.is-visible) {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#drift[hidden] {
+  display: none !important;
+  pointer-events: none !important;
 }
 #islet-text {
   font-family: var(--font-zh);
@@ -1251,6 +1301,10 @@ body.is-sheet-open, body.is-journal-open {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
+}
+body:has(#card.is-visible) #hud-help,
+body:has(#card.is-finale) #hud-help {
+  display: none;
 }
 
 .compose-panel .drift-kicker { margin: 0.1rem 0 0.35rem 0.45rem; }

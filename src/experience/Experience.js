@@ -10,7 +10,7 @@ import { AmbientAudio } from "./Audio.js";
 import { Post } from "./Post.js";
 import { LiveBridge, liveUrlFromSearch } from "./LiveBridge.js";
 import { Presence } from "./Presence.js";
-import { islandHeight } from "./terrain.js";
+import { islandHeight, walkHeight } from "./terrain.js";
 import { DriftFlow } from "./DriftFlow.js";
 import { PlaceLabels } from "./PlaceLabels.js";
 
@@ -32,6 +32,8 @@ export class Experience {
     this.chapter = "approach";
     this._lastSheetDef = null;
     this._sheetCloseTimer = 0;
+    this._sheetIgnoreBackdropUntil = 0;
+    this._journey = null;
     this._rsKey = "";
   }
 
@@ -125,13 +127,28 @@ export class Experience {
       e?.stopPropagation?.();
       this._openSheet();
     };
+    // Click only: a touch pointerup plus the delayed click would open the
+    // sheet and then immediately close it on the same tap (the click lands
+    // on the full-screen sheet backdrop).
     ui.more?.addEventListener("click", openSheet);
-    ui.more?.addEventListener("pointerup", (e) => {
-      if (e.pointerType === "touch") openSheet(e);
-    });
     ui.sheetClose?.addEventListener("click", () => this._closeSheet());
     ui.sheet?.addEventListener("click", (e) => {
-      if (e.target === ui.sheet) this._closeSheet();
+      if (e.target !== ui.sheet) return;
+      if (performance.now() < this._sheetIgnoreBackdropUntil) return;
+      this._closeSheet();
+    });
+    ui.journalList?.addEventListener("click", (e) => {
+      const row = e.target.closest?.("[data-station]");
+      if (!row) return;
+      e.preventDefault();
+      this._travelToPlace(row.dataset.station);
+    });
+    ui.journalList?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const row = e.target.closest?.("[data-station]");
+      if (!row) return;
+      e.preventDefault();
+      this._travelToPlace(row.dataset.station);
     });
     ui.speak?.addEventListener("click", () => this._toggleSpeech());
     ui.journalBtn?.addEventListener("click", () => this._toggleJournal());
@@ -231,35 +248,114 @@ export class Experience {
     if (this.ui.journalBtn) {
       this.ui.journalBtn.setAttribute("aria-label", `Journal ${known}/7`);
     }
-    if (known === this._journalKnown && list.childElementCount === STATIONS.length) return;
     this._journalKnown = known;
     list.innerHTML = "";
+    const tilts = ["rot-a", "rot-b", "rot-c", "rot-d"];
     for (const def of STATIONS) {
       const st = this.reveal.get(def.id);
       const li = document.createElement("li");
-      li.className = "journal-entry" + (st.known ? " is-known" : " is-locked");
-      const tilts = ["rot-a", "rot-b", "rot-c", "rot-d"];
-      li.classList.add(tilts[STATIONS.indexOf(def) % 4]);
-      if (st.known) {
-        li.innerHTML = `<span class="tape tape-sm tape-entry" aria-hidden="true"></span><p class="journal-num">${def.num}</p>
+      li.className = "journal-entry " + (st.known ? "is-known" : "is-unfound") + " " + tilts[STATIONS.indexOf(def) % 4];
+      li.dataset.station = def.id;
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      li.setAttribute(
+        "aria-label",
+        st.known
+          ? `${def.num}. ${def.name}. Tap to travel and read again.`
+          : `${def.num}. ${def.name}. Tap to travel.`,
+      );
+      const name = escapeHtml(def.name);
+      const line = st.known
+        ? `<p class="journal-line">${escapeHtml(def.headline)}</p>`
+        : `<p class="journal-go">tap to travel</p>`;
+      li.innerHTML = `<span class="tape tape-sm tape-entry" aria-hidden="true"></span><p class="journal-num">${def.num}</p>
           <div>
-            <h3>${def.name}</h3>
-            <p class="journal-line">${def.headline}</p>
+            <h3>${name}</h3>
+            ${line}
           </div>`;
-        li.tabIndex = 0;
-        li.addEventListener("click", () => {
-          this.player.setWalkTarget(def.pos[0], def.pos[1]);
-          this._setJournal(false);
-        });
-      } else {
-        li.innerHTML = `<p class="journal-num">${def.num}</p>
-          <div>
-            <h3>Still looking</h3>
-            <p class="journal-en">still looking</p>
-          </div>`;
-      }
       list.appendChild(li);
     }
+  }
+
+  _travelToPlace(id) {
+    const def = STATIONS.find((s) => s.id === id);
+    if (!def) return;
+    this._setJournal(false);
+    this._closeSheet();
+    if (this.chapter !== "approach") {
+      this.setChapter("approach", { preservePlace: true });
+    }
+    this.player.setCinematic(false);
+    this.player.walkTarget = null;
+    this.player.keys?.clear?.();
+    this.player.setJoystick(0, 0, false);
+    this.player.camDist = PLAYER.camDist;
+    this.player.camHeight = PLAYER.camHeight;
+    const fromX = this.player.position.x;
+    const fromZ = this.player.position.z;
+    const toX = def.pos[0];
+    const toZ = def.pos[1];
+    const dist = Math.hypot(toX - fromX, toZ - fromZ);
+    const instant = this.reduced || dist < 0.35;
+    const face = Math.atan2(-(toX - fromX), -(toZ - fromZ));
+    if (instant) {
+      this._arriveAtPlace(def, face);
+      return;
+    }
+    this._journey = {
+      def,
+      fromX,
+      fromZ,
+      toX,
+      toZ,
+      fromCamYaw: this.player.camYaw,
+      toCamYaw: 0.32,
+      fromYaw: this.player.yaw,
+      toYaw: face,
+      t: 0,
+      dur: Math.max(0.55, Math.min(1.2, 0.4 + dist * 0.055)),
+    };
+    this.player.setEnabled(false);
+  }
+
+  _tickJourney(dt) {
+    const j = this._journey;
+    if (!j) return false;
+    j.t += dt;
+    const u = easeInOutCubic(Math.min(1, j.t / j.dur));
+    const x = j.fromX + (j.toX - j.fromX) * u;
+    const z = j.fromZ + (j.toZ - j.fromZ) * u;
+    this.player.position.set(x, walkHeight(x, z), z);
+    this.player.camYaw = j.fromCamYaw + shortAngle(j.toCamYaw - j.fromCamYaw) * u;
+    this.player.yaw = j.fromYaw + shortAngle(j.toYaw - j.fromYaw) * u;
+    this.player._facing = this.player.yaw;
+    this.player.speed = 0;
+    this.player._syncCamera();
+    if (u >= 1) {
+      this._journey = null;
+      this._arriveAtPlace(j.def, j.toYaw);
+    }
+    return true;
+  }
+
+  _arriveAtPlace(def, yaw) {
+    this._journey = null;
+    this.player.place(def.pos[0], def.pos[1], yaw);
+    this.player.camDist = PLAYER.camDist;
+    this.player.camHeight = PLAYER.camHeight;
+    this.player.camYaw = 0.32;
+    this.player._syncCamera();
+    // Visiting from the journal counts as found: the visitor arrives
+    // at the place and reads the statement, which is a complete visit.
+    const st = this.reveal.get(def.id);
+    st.known = true;
+    st.clarity = 1;
+    st.scatter = 0;
+    this._journalKnown = -1;
+    this._activeDef = def;
+    this._lastSheetDef = def;
+    this.player.setEnabled(true);
+    this._openSheet(def);
   }
 
   _startLoop() {
@@ -352,6 +448,8 @@ export class Experience {
         this.player.setEnabled(true);
         this.ui.root?.classList.add("is-playing");
       }
+    } else if (this._journey) {
+      this._tickJourney(dt);
     } else {
       this.player.update(dt);
     }
@@ -528,6 +626,7 @@ export class Experience {
       },
       openLanding() { exp.drift?._openLanding(); },
       setChapter(name) { exp.setChapter(name); },
+      travelTo(id) { exp._travelToPlace(id); },
       pullback() {
         exp.player.camDist = 22;
         exp.player.camHeight = 14;
@@ -554,6 +653,7 @@ export class Experience {
     sheet.hidden = false;
     sheet.removeAttribute("hidden");
     document.body.classList.add("is-sheet-open");
+    this._sheetIgnoreBackdropUntil = performance.now() + 500;
     // Force a layout pass so iOS applies display before the open class (opacity/pointer-events).
     void sheet.offsetWidth;
     sheet.classList.add("is-open");
@@ -679,8 +779,9 @@ export class Experience {
     });
   }
 
-  setChapter(name) {
+  setChapter(name, opts = {}) {
     const next = name === "drift" || name === "landing" ? name : "approach";
+    this._journey = null;
     this._closeSheet();
     this._setJournal(false);
     const drift = this.drift;
@@ -707,8 +808,10 @@ export class Experience {
 
     this.chapter = next;
     if (next === "approach") {
-      this.player.camYaw = 0.15;
-      this.player.place(PLAYER.arrival.x, PLAYER.arrival.z, PLAYER.arrival.yaw);
+      if (!opts.preservePlace) {
+        this.player.camYaw = 0.15;
+        this.player.place(PLAYER.arrival.x, PLAYER.arrival.z, PLAYER.arrival.yaw);
+      }
       this.player.setEnabled(true);
     } else if (next === "drift") {
       const boat = STATIONS.find((s) => s.isFinale);
@@ -769,4 +872,16 @@ export class Experience {
     document.documentElement.style.setProperty("--app-w", `${w}px`);
     document.documentElement.style.setProperty("--app-h", `${h}px`);
   }
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function shortAngle(a) {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
