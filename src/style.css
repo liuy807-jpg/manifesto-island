@@ -1415,10 +1415,27 @@ body.is-modal #chrome {
 /* Keep the open paper itself clickable / scrollable even while chrome is inert. */
 body.is-sheet-open #sheet,
 body.is-journal-open #journal,
-body.is-modal #compose,
-body.is-modal #receive,
-body.is-modal #landing {
+body.is-modal #compose.is-open,
+body.is-modal #receive.is-open,
+body.is-modal #landing.is-open {
   pointer-events: auto;
+}
+
+/* .modal-layer { display:grid } beats the hidden attribute, and
+   body.is-modal #landing/#receive used to force pointer-events:auto on
+   the closed layers too. Landing comes last in the DOM, so an invisible
+   full-screen sheet was swallowing every tap on "Leave a picture". */
+.modal-layer[hidden],
+.modal-layer:not(.is-open) {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.modal-layer.is-open {
+  display: grid !important;
+  pointer-events: auto;
+  visibility: visible;
 }
 
 

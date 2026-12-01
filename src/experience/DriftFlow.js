@@ -394,7 +394,9 @@ export class DriftFlow {
     if (!el) return;
     if (on) {
       el.hidden = false;
-      requestAnimationFrame(() => el.classList.add("is-open"));
+      el.removeAttribute("hidden");
+      void el.offsetWidth;
+      el.classList.add("is-open");
     } else {
       el.classList.remove("is-open");
       setTimeout(() => {
