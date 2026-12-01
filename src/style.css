@@ -963,7 +963,12 @@ body.is-finale-open #drift {
 
 @media (min-width: 900px) {
   #card { bottom: calc(var(--safe-b) + 3.4rem); left: 45%; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   #joystick { display: none !important; }
+}
+@media (any-pointer: coarse) {
+  .joystick { display: block; }
 }
 
 @media (max-width: 520px) {
