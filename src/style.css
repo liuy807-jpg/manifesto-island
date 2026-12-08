@@ -594,9 +594,15 @@ button, a, input, textarea, select, [role="button"] {
   font-size: 1.2rem;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='8'><path d='M1,5 C12,2 22,7 34,4 C48,1 60,7 79,3' fill='none' stroke='%23b5443c' stroke-width='1.4' stroke-linecap='round'/></svg>");
   background-repeat: no-repeat;
-  background-position: left 1.15em;
-  background-size: 100% 8px;
-  padding-bottom: 0.15rem;
+  background-position: left 0.15rem bottom 0.4rem;
+  background-size: calc(100% - 0.3rem) 8px;
+  padding: 0.7rem 0.85rem 0.75rem 0.15rem;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 #more:hover, #sheet-close:hover, #drift-cta:hover, #journal-close:hover {
   color: var(--ink);
@@ -1006,21 +1012,28 @@ body.is-finale-open #drift {
   font-family: var(--font-hand);
   font-size: 1.2rem;
   letter-spacing: 0.02em;
-  padding: 0.05rem 0 0.2rem;
+  padding: 0.7rem 0.85rem 0.75rem 0.2rem;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
   cursor: pointer;
   position: relative;
   z-index: 2;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='8'><path d='M1,5 C12,2 22,7 34,4 C48,1 60,7 79,3' fill='none' stroke='%23b5443c' stroke-width='1.4' stroke-linecap='round'/></svg>");
   background-repeat: no-repeat;
-  background-position: left 1.15em;
-  background-size: 100% 8px;
+  background-position: left 0.2rem bottom 0.4rem;
+  background-size: calc(100% - 0.4rem) 8px;
 }
 #drift-reread,
 #compose-cancel,
 #islet-close {
   color: var(--ink-soft);
-  font-size: 1.05rem;
-  margin-left: 0.9rem;
+  font-size: 1.15rem;
+  margin-left: 0.25rem;
+  padding-left: 0.7rem;
 }
 
 /* Teaser sits where the statement card sits — never both visible. */
@@ -1222,9 +1235,10 @@ body.is-finale-open #joystick {
   border-radius: 0;
   background: transparent;
   font-family: var(--font-zh-ui);
-  font-size: 1.05rem;
+  font-size: 16px;
   color: var(--ink);
-  padding: 0.35rem 0.1rem 0.4rem;
+  padding: 0.55rem 0.25rem 0.55rem;
+  min-height: 44px;
   outline: none;
   box-shadow: none;
   touch-action: auto;
@@ -1243,6 +1257,7 @@ body.is-finale-open #joystick {
   background-position: left bottom;
   background-size: 100% 4px;
 }
+#compose-text { min-height: 5.5rem; }
 #compose-text:focus, #compose-name:focus { color: var(--ink); }
 .compose-name-label, #compose-count, .compose-privacy {
   position: relative;
@@ -1261,7 +1276,8 @@ body.is-finale-open #joystick {
   margin: 0 0 0.5rem;
   font-size: 0.95rem;
 }
-.compose-actions { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; }
+.compose-actions { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.2rem; flex: 0 0 auto; }
+#compose .paper-scroll { touch-action: pan-y; }
 #receive-text {
   font-family: var(--font-zh);
   font-size: clamp(1.25rem, 3.6vw, 1.8rem);
@@ -1436,6 +1452,12 @@ body.is-modal #landing.is-open {
   display: grid !important;
   pointer-events: auto;
   visibility: visible;
+  padding-bottom: calc(var(--safe-b) + var(--frame-margin) + var(--kb-inset, 0px));
+}
+#compose.is-open .compose-panel,
+#receive.is-open .compose-panel,
+#landing.is-open .compose-panel {
+  max-height: min(86dvh, calc(var(--vv-h, var(--app-h, 100svh)) - 2 * var(--frame-margin)));
 }
 
 

@@ -745,10 +745,30 @@ export class Experience {
     }, { passive: false });
     let lastTap = 0;
     this.canvas?.addEventListener("touchend", (e) => {
+      // Only cancel a double-tap zoom on the canvas itself, never a
+      // control that happens to sit over the page.
+      if (e.target !== this.canvas) return;
       const now = performance.now();
       if (now - lastTap < 350) e.preventDefault();
       lastTap = now;
     }, { passive: false });
+    const syncKeyboard = () => {
+      const vv = window.visualViewport;
+      const root = document.documentElement;
+      if (!vv) {
+        root.style.setProperty("--kb-inset", "0px");
+        root.style.setProperty("--vv-h", `${window.innerHeight || 0}px`);
+        return;
+      }
+      const inset = Math.max(0, (window.innerHeight || 0) - vv.height - (vv.offsetTop || 0));
+      root.style.setProperty("--kb-inset", `${Math.round(inset)}px`);
+      root.style.setProperty("--vv-h", `${Math.round(vv.height)}px`);
+    };
+    window.visualViewport?.addEventListener("resize", syncKeyboard);
+    window.visualViewport?.addEventListener("scroll", syncKeyboard);
+    window.addEventListener("focusin", syncKeyboard);
+    window.addEventListener("focusout", () => setTimeout(syncKeyboard, 80));
+    syncKeyboard();
     window.addEventListener("pageshow", (e) => {
       this._rsKey = "";
       if (e.persisted) {

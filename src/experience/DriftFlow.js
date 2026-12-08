@@ -74,17 +74,17 @@ export class DriftFlow {
   }
 
   _wire(ui) {
-    ui.cardContinue?.addEventListener("click", (e) => {
+    bindTap(ui.cardContinue, (e) => {
       e.preventDefault();
       e.stopPropagation();
       this.phase = "teaser";
       this._closeCardOverlays();
     });
-    ui.driftReread?.addEventListener("click", (e) => {
+    bindTap(ui.driftReread, (e) => {
       e.preventDefault();
       this.phase = "statement";
     });
-    ui.driftCta?.addEventListener("click", (e) => {
+    bindTap(ui.driftCta, (e) => {
       e.preventDefault();
       if (this.sentId && this.received && !this.admin) {
         this._openReceive(this.received, { again: true });
@@ -96,7 +96,11 @@ export class DriftFlow {
       }
       this._openCompose();
     });
-    ui.composeCancel?.addEventListener("click", () => this._closeCompose());
+    bindTap(ui.composeCancel, () => this._closeCompose());
+    bindTap(ui.composeSend, (e) => {
+      e.preventDefault();
+      this._submit();
+    });
     ui.composeForm?.addEventListener("submit", (e) => {
       e.preventDefault();
       this._submit();
@@ -105,11 +109,11 @@ export class DriftFlow {
     ui.composeBackdrop?.addEventListener("click", (e) => {
       if (e.target === ui.compose) this._closeCompose();
     });
-    ui.receiveClose?.addEventListener("click", () => this._openLanding());
-    ui.landingClose?.addEventListener("click", () => this._closeLanding());
-    ui.isletClose?.addEventListener("click", () => this._closeIslet());
-    ui.isletHide?.addEventListener("click", () => this._hideCurrent());
-    ui.isletUnhide?.addEventListener("click", () => this._hideCurrent(false));
+    bindTap(ui.receiveClose, () => this._openLanding());
+    bindTap(ui.landingClose, () => this._closeLanding());
+    bindTap(ui.isletClose, () => this._closeIslet());
+    bindTap(ui.isletHide, () => this._hideCurrent());
+    bindTap(ui.isletUnhide, () => this._hideCurrent(false));
 
     if (ui.compose) ui.compose.addEventListener("click", (e) => {
       if (e.target === ui.compose) this._closeCompose();
@@ -241,7 +245,11 @@ export class DriftFlow {
     }
     this._updateCountChars();
     this._setModal("compose", true);
-    ui.composeText?.focus();
+    // On a phone or iPad, auto-focus would raise the keyboard over Fold /
+    // Cancel. The first tap then only dismisses the keyboard, which feels
+    // like the buttons are not responding.
+    const coarse = window.matchMedia("(pointer: coarse)").matches || this.exp.mobile;
+    if (!coarse) ui.composeText?.focus({ preventScroll: true });
   }
 
   _closeCompose() {
@@ -255,12 +263,20 @@ export class DriftFlow {
   }
 
   async _submit() {
+    if (this._submitting) return;
     const ui = this.exp.ui;
     const text = ui.composeText?.value || "";
     const name = ui.composeName?.value || "";
+    this._submitting = true;
     if (ui.composeSend) ui.composeSend.disabled = true;
-    const result = await this.store.add({ text, name }, { bypassRate: this.admin });
+    let result;
+    try {
+      result = await this.store.add({ text, name }, { bypassRate: this.admin });
+    } catch {
+      result = { ok: false, message: "It could not be sent. Please try again." };
+    }
     if (ui.composeSend) ui.composeSend.disabled = false;
+    this._submitting = false;
     if (!result.ok) {
       if (ui.composeError) {
         ui.composeError.hidden = false;
@@ -507,4 +523,26 @@ export class DriftFlow {
   _shorePoint() {
     return { x: SHORE.x, z: SHORE.z };
   }
+}
+
+/** Fire once per gesture: pointerup on touch (so a keyboard-driven layout
+ *  shift cannot swallow the click), and click for mouse / keyboard. */
+function bindTap(el, fn) {
+  if (!el) return;
+  let last = 0;
+  const run = (e) => {
+    const now = performance.now();
+    if (now - last < 400) {
+      e.preventDefault?.();
+      return;
+    }
+    last = now;
+    fn(e);
+  };
+  el.addEventListener("pointerup", (e) => {
+    if (e.button != null && e.button !== 0) return;
+    if (e.pointerType === "mouse") return;
+    run(e);
+  });
+  el.addEventListener("click", run);
 }
